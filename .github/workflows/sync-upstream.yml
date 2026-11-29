@@ -21,9 +21,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
 
       - name: Merge upstream main
         shell: bash
+        env:
+          HAS_SYNC_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
         run: |
           git fetch --no-tags https://github.com/willmiao/ComfyUI-Lora-Manager.git refs/heads/main
           if git merge-base --is-ancestor FETCH_HEAD HEAD; then
@@ -33,5 +36,10 @@ jobs:
 
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          before_merge=$(git rev-parse HEAD)
           git merge --no-edit FETCH_HEAD
+          if [[ "$HAS_SYNC_TOKEN" != true ]] && ! git diff --quiet "$before_merge" HEAD -- .github/workflows/; then
+            echo "::error::Upstream changes workflow files. Set UPSTREAM_SYNC_TOKEN with Contents and Workflows write permissions on this fork."
+            exit 1
+          fi
           git push origin HEAD:refs/heads/main
