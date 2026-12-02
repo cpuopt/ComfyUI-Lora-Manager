@@ -209,6 +209,23 @@ function findModeAccessor(node) {
 }
 
 /**
+ * True when the frontend tracks `mode` in node shell state (ComfyUI frontend
+ * 1.53+) instead of keeping a plain data property on the node.
+ *
+ * Such frontends announce every mode write on the graph event bus
+ * (`node:property:changed`), so mode changes can be observed there without
+ * touching the node's `mode` property at all. Prefer that over
+ * {@link interceptModeChange}, which has to redefine `mode` to see writes on
+ * legacy frontends.
+ *
+ * @param {Object} node - The litegraph node instance
+ * @returns {boolean}
+ */
+export function hasTrackedNodeMode(node) {
+  return Boolean(node) && findModeAccessor(node) !== null;
+}
+
+/**
  * Observe node mode changes (Always/Never/On Trigger/Bypass) without
  * breaking the frontend's own `mode` property.
  *
@@ -218,6 +235,10 @@ function findModeAccessor(node) {
  * reaches the serialized workflow and silently reverts to Always on reload.
  * When a prototype accessor exists we delegate to it and only observe the
  * change; on legacy frontends we keep the value in a closure as before.
+ *
+ * An accessor another extension already installed on the instance is chained
+ * rather than replaced: overwriting it would silently disable that extension's
+ * own mode handling.
  *
  * Multiple listeners can be registered on the same node; the accessor is
  * intercepted only once and every change is broadcast to all listeners.
@@ -259,21 +280,56 @@ export function interceptModeChange(node, onModeChange) {
   };
 
   const delegate = findModeAccessor(node);
+  const own = Object.getOwnPropertyDescriptor(node, "mode");
+  const hasOwnAccessor = Boolean(
+    own && (typeof own.get === "function" || typeof own.set === "function")
+  );
 
-  if (delegate && typeof delegate.get === "function" && typeof delegate.set === "function") {
+  const readMode =
+    hasOwnAccessor && typeof own.get === "function"
+      ? function () {
+          return own.get.call(this);
+        }
+      : delegate && typeof delegate.get === "function"
+        ? function () {
+            return delegate.get.call(this);
+          }
+        : null;
+
+  const writeMode =
+    hasOwnAccessor && typeof own.set === "function"
+      ? function (value) {
+          own.set.call(this, value);
+        }
+      : delegate && typeof delegate.set === "function"
+        ? function (value) {
+            delegate.set.call(this, value);
+          }
+        : null;
+
+  if (readMode && writeMode) {
     Object.defineProperty(node, "mode", {
       configurable: true,
       get() {
-        return delegate.get.call(this);
+        return readMode.call(this);
       },
       set(value) {
-        const oldValue = delegate.get.call(this);
-        delegate.set.call(this, value);
+        const oldValue = readMode.call(this);
+        writeMode.call(this, value);
         if (oldValue !== value) {
           notify(value, oldValue);
         }
       },
     });
+    return;
+  }
+
+  if (hasOwnAccessor) {
+    // Another extension owns an accessor we cannot chain through (missing
+    // getter or setter). Leave it intact instead of clobbering it.
+    console.warn(
+      "LoRA Manager: node already defines an incomplete 'mode' accessor, skipping mode observation"
+    );
     return;
   }
 
@@ -617,6 +673,7 @@ export function mergeLoras(lorasText, lorasArr) {
         selected: !!lora.selected,
         locked: lora.locked !== undefined ? lora.locked : false,
         ...(lora.lbw !== undefined ? { lbw: lora.lbw } : {}),
+        ...(lora.curve !== undefined ? { curve: lora.curve } : {}),
       });
       usedNames.add(lora.name);
     }
@@ -1051,7 +1108,15 @@ export function getPoolConfigFromConnectedNode(node) {
     return poolWidget?.value || null;
 }
 
-// Helper function to find and update downstream Lora Loader nodes
+/**
+ * Refresh every downstream node whose trigger words depend on `startNode`:
+ * Lora Loaders and intermediate chain nodes (a Lora Stacker between the Cycler
+ * and the Loader). Both emit trigger words for their whole upstream stack, so
+ * a change upstream changes the words a toggle receives at execution time.
+ *
+ * Chain nodes are traversed recursively; the fetch is coalesced per target
+ * node, so walking a chain that ends without any toggle is cheap.
+ */
 export function updateDownstreamLoaders(startNode, visited = new Set()) {
   const nodeKey = getNodeKey(startNode);
   if (!nodeKey || visited.has(nodeKey)) return;
@@ -1065,18 +1130,28 @@ export function updateDownstreamLoaders(startNode, visited = new Set()) {
           const link = getLinkFromGraph(startNode.graph, linkId);
           if (link) {
             const targetNode = startNode.graph?.getNodeById?.(link.target_id);
-
-            // If target is a Lora Loader, collect all active loras in the chain and update
-            if (
-              targetNode &&
-              targetNode.comfyClass === "Lora Loader (LoraManager)"
-            ) {
-              const allActiveLoraNames =
-                collectActiveLorasFromChain(targetNode);
-              updateConnectedTriggerWords(targetNode, allActiveLoraNames);
+            if (!targetNode) {
+              continue;
             }
-            // If target is another LORA_STACK chain node, recursively check its outputs
-            else if (targetNode && isLoraChainNode(targetNode.comfyClass)) {
+
+            const isLoraLoader =
+              targetNode.comfyClass === "Lora Loader (LoraManager)";
+            const isChainNode = isLoraChainNode(targetNode.comfyClass);
+            if (!isLoraLoader && !isChainNode) {
+              continue;
+            }
+
+            // Toggles wired straight to this node (directly, or through a
+            // LoRA Trigger Words node) see the chain-wide set: a Lora Loader
+            // applies the LORA_STACK it receives, and a Lora Stacker forwards
+            // its own entries *plus* the upstream stack. Using only the
+            // node's own LoRAs would drop the upstream pick from the toggle.
+            updateConnectedTriggerWords(
+              targetNode,
+              collectActiveLorasFromChain(targetNode)
+            );
+
+            if (isChainNode) {
               updateDownstreamLoaders(targetNode, visited);
             }
           }
@@ -1089,7 +1164,7 @@ export function updateDownstreamLoaders(startNode, visited = new Set()) {
 /**
  * Push a chain node's current trigger words to the TriggerWord Toggle nodes
  * that depend on it: toggles wired straight to the node, and toggles behind the
- * Lora Loader it feeds.
+ * Lora Loaders and intermediate chain nodes it feeds.
  *
  * Call this whenever the chain can have changed at execution time: link edits,
  * a cycler/randomizer picking its next LoRA, or a restored widget value. The

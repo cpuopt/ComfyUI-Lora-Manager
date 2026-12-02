@@ -190,7 +190,9 @@
     },
     "footer": {
       "versionCount": "{count} versions",
-      "viewAllVersions": "View all local versions"
+      "viewAllVersions": "View all local versions",
+      "quantManual": "Manually set — relinks and rescans will not change it",
+      "quantResetAuto": "Reset to Auto"
     }
   },
   "globalContextMenu": {
@@ -1026,6 +1028,9 @@
         "date": "Date Added",
         "dateDesc": "Newest",
         "dateAsc": "Oldest",
+        "published": "Date Published",
+        "publishedDesc": "Newest",
+        "publishedAsc": "Oldest",
         "size": "File Size",
         "sizeDesc": "Largest",
         "sizeAsc": "Smallest",
@@ -1142,6 +1147,7 @@
     "contextMenu": {
       "refreshMetadata": "Refresh CivitAI Data",
       "checkUpdates": "Check Updates",
+      "editPrecision": "Edit Precision",
       "linkModel": "Link Model",
       "linkCivitai": "Link to CivitAI",
       "linkModelSource": "Link to Model Source",
@@ -1281,6 +1287,8 @@
       },
       "download": "Download",
       "downloadLoraTooltip": "Download this LoRA",
+      "sendLoraTooltip": "Send this LoRA to ComfyUI",
+      "copyLoraSyntaxTooltip": "Copy this LoRA syntax",
       "preparingDownload": "Preparing download...",
       "reconnect": "Reconnect",
       "reconnectTooltip": "Reconnect with a local LoRA",
@@ -1400,8 +1408,6 @@
       "finding": "Scanning for duplicate recipes...",
       "found": "Found {count} duplicate groups",
       "noGroups": "No duplicate groups found with the current matching basis",
-      "keepLatest": "Keep Latest Versions",
-      "deleteSelected": "Delete Selected",
       "includePromptLabel": "Include prompt in matching",
       "basis": {
         "loraCombo": "Matched by: LoRA combination",
@@ -1544,6 +1550,10 @@
     "filter": {
       "title": "Filter Wildcards"
     },
+    "search": {
+      "resourceName": "Resource Name",
+      "wildcardKeys": "Wildcard Keys"
+    },
     "bulk": {
       "noSelection": "No wildcards selected",
       "activationSection": "Activation",
@@ -1575,34 +1585,14 @@
       "description": "Choose a folder for downloaded and imported wildcard resources in Settings > Library.",
       "openSettings": "Open Settings"
     },
-    "add": {
-      "civitaiLabel": "Add from Civitai",
-      "civitaiPlaceholder": "Civitai model URL or model ID",
-      "download": "Download",
-      "localLabel": "Import local files",
-      "import": "Import"
-    },
-    "library": {
-      "title": "Resource Library",
-      "summary": "{total} resources · {active} active · {manual} manual keys",
-      "searchPlaceholder": "Search resources or wildcard keys",
-      "all": "All resources",
-      "active": "Active",
-      "inactive": "Inactive",
-      "emptyTitle": "No wildcard resources yet",
-      "emptyDescription": "Download a Civitai resource or import ZIP, TXT, YAML, or JSON files above.",
-      "noMatches": "No resources match the current filters"
-    },
     "card": {
-      "keys": "{count} keys",
-      "values": "{count} values"
+      "keys": "{count} keys"
     },
     "actions": {
       "details": "Details",
       "activate": "Activate",
-      "activateWithOptions": "Activate…",
-      "deactivate": "Deactivate",
-      "delete": "Delete"
+      "activateWithOptions": "Activate...",
+      "deactivate": "Deactivate"
     },
     "details": {
       "keys": "Wildcard keys",
@@ -1636,18 +1626,9 @@
       "failed": "Failed to update activation settings."
     },
     "messages": {
-      "loading": "Loading wildcard resources...",
-      "runtimeConflicts": "{count} runtime key conflicts were skipped; check activation names.",
       "activated": "Resource activated.",
       "settingsSaved": "Activation settings saved.",
       "deactivated": "Resource deactivated.",
-      "deleted": "Resource deleted.",
-      "deleteConfirm": "Delete {name}? This removes the downloaded artifact and its activation.",
-      "downloading": "Downloading and parsing resource...",
-      "downloaded": "Resource added to the library. It is not active yet.",
-      "importing": "Importing and parsing files...",
-      "imported": "Files added to the library. They are not active yet.",
-      "shortWarnings": "Short-key warnings: {keys}",
       "unreferenceableKeys": "Some keys ({count}) cannot be referenced with __key__ syntax."
     }
   },
@@ -2109,15 +2090,12 @@
       "title": "Exclude Model",
       "message": "Are you sure you want to exclude this model? Excluded models won't appear in searches or model lists."
     },
-    "deleteDuplicateRecipes": {
-      "title": "Delete Duplicate Recipes",
-      "message": "Are you sure you want to delete the selected duplicate recipes?",
-      "countMessage": "recipes will be permanently deleted."
-    },
-    "deleteDuplicateModels": {
-      "title": "Delete Duplicate Models",
-      "message": "Are you sure you want to delete the selected duplicate models?",
-      "countMessage": "models will be permanently deleted."
+    "deleteDuplicates": {
+      "title": "Delete Selected Duplicates",
+      "message": "Are you sure you want to delete the selected duplicates?",
+      "countMessage": "items will be deleted. An Undo action will be offered when recovery is available.",
+      "emptyGroupsWarning": "This will delete every item in {count} duplicate group(s). No copy will be kept in those groups.",
+      "emptyGroupsConfirm": "I understand that no copy will be kept in these groups."
     },
     "clearCache": {
       "title": "Clear Cache Files",
@@ -2304,6 +2282,7 @@
         "editFileName": "Edit file name",
         "editBaseModel": "Edit base model",
         "editVersionName": "Edit version name",
+        "editPrecision": "Edit precision",
         "viewOnCivitai": "View on CivitAI",
         "viewOnCivitaiText": "View on CivitAI",
         "viewOnHuggingFace": "View on Hugging Face",
@@ -2341,6 +2320,9 @@
         "location": "Location",
         "baseModel": "Base Model",
         "size": "Size",
+        "precision": "Precision",
+        "precisionAuto": "Auto",
+        "precisionManualHint": "Manually set — relinks and rescans will not change it",
         "hashes": "Hashes",
         "hashPending": "Not calculated yet",
         "hashCalculating": "Calculating...",
@@ -2744,9 +2726,15 @@
   },
   "duplicates": {
     "found": "Found {count} duplicate groups",
+    "deleting": "Deleting {count} selected items...",
+    "keepLatest": "Keep Latest Versions",
+    "keepThis": "Keep this",
+    "keepThisTooltip": "Keep this item and select the other duplicates in its group for deletion. No items are deleted until you confirm.",
+    "noGroups": "No duplicate groups remain",
     "showNotification": "Show Duplicates Notification",
     "deleteSelected": "Delete Selected",
     "exitMode": "Exit Mode",
+    "exitDuplicates": "Exit Duplicates",
     "help": {
       "identicalHashes": "Identical hashes mean identical model files, even if they have different names or previews.",
       "keepOne": "Keep only one version (preferably with better metadata/previews) and safely delete the others."
@@ -3054,6 +3042,8 @@
       "noRecipeId": "No recipe ID available",
       "sendToWorkflowFailed": "Failed to send recipe to workflow: {message}",
       "copyFailed": "Error copying recipe syntax: {message}",
+      "copyLoraFailed": "Error copying LoRA syntax: {message}",
+      "sendLoraFailed": "Error sending LoRA to workflow: {message}",
       "createError": "Error creating recipe: {message}",
       "createFailed": "Failed to create recipe: {error}",
       "createMissingData": "Missing required data to create recipe",
@@ -3140,6 +3130,8 @@
       "nameUpdateFailed": "Failed to update model name",
       "baseModelUpdated": "Base model updated successfully",
       "baseModelUpdateFailed": "Failed to update base model",
+      "precisionUpdated": "Precision updated successfully",
+      "precisionUpdateFailed": "Failed to update precision",
       "baseModelNotSelected": "Please select a base model",
       "bulkBaseModelUpdating": "Updating base model for {count} model(s)...",
       "bulkBaseModelUpdateSuccess": "Successfully updated base model for {count} model(s)",

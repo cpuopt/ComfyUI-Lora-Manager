@@ -36,7 +36,7 @@ from .services.websocket_manager import ws_manager
 from .services.example_images_cleanup_service import ExampleImagesCleanupService
 from .middleware.csp_middleware import relax_csp_for_remote_media
 from .middleware.error_middleware import api_json_error
-from .utils.gc_utils import freeze_long_lived_objects
+from .utils.gc_utils import freeze_long_lived_objects, schedule_refreeze
 
 logger = logging.getLogger(__name__)
 
@@ -242,14 +242,14 @@ class LoraManager:
             # Startup sweep: purge pending-delete batches that expired during a
             # previous run. Non-blocking (fire-and-forget); purge_expired only
             # removes already-expired batches, so a staged undo that survived a
-            # restart stays restorable. scan_roots=True runs the reconciliation
-            # pass first so leftover batches (the in-process registry is empty
-            # after a restart) are re-discovered on disk. Covers both plugin
-            # and standalone modes (StandaloneLoraManager reuses this
-            # classmethod).
+            # restart stays restorable. The persistent index normally avoids a
+            # model-tree walk; startup falls back to full reconciliation only
+            # once after upgrading, or when that index is missing/corrupt.
+            # Covers both plugin and standalone modes (StandaloneLoraManager
+            # reuses this classmethod).
             pending_delete_service = await get_pending_delete_service()
             asyncio.create_task(
-                pending_delete_service.purge_expired(scan_roots=True),
+                pending_delete_service.purge_expired(startup=True),
                 name="pending_delete_startup_sweep",
             )
 
@@ -335,8 +335,12 @@ class LoraManager:
 
             # The caches are hydrated now: move their long-lived objects out of
             # GC tracking so ComfyUI's post-prompt gc.collect() no longer walks
-            # them on every prompt (issue #1147).
-            freeze_long_lived_objects("cache initialization")
+            # them on every prompt (issue #1147). A prompt may already be
+            # running (its models loaded), in which case freezing would pin the
+            # execution graph for good (issue #1242), so retry once the queue
+            # is idle and the models are gone.
+            if not freeze_long_lived_objects("cache initialization"):
+                schedule_refreeze("cache initialization")
 
             logger.debug("LoRA Manager: Scanner initialization completed")
 
