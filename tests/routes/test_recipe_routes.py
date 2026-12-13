@@ -1039,8 +1039,7 @@ async def test_import_remote_video_recipe(monkeypatch, tmp_path: Path) -> None:
         assert response.status == 200
         assert payload["success"] is True
 
-        # Verify downloader was called with rewritten URL
-        assert "transcode=true" in harness.downloader.urls[0]
+        assert harness.downloader.urls[0] == "https://image.civitai.com/x/y/original=true/video.mp4"
 
         # Verify persistence was called with correct extension
         call = harness.persistence.save_calls[-1]
@@ -1077,7 +1076,7 @@ async def test_import_remote_recipe_supports_civitai_red(monkeypatch, tmp_path: 
         assert response.status == 200
         assert payload["success"] is True
         assert harness.downloader.urls
-        assert "width=450,optimized=true" in harness.downloader.urls[0]
+        assert harness.downloader.urls[0] == "https://image.civitai.com/x/y/original=true/sample.jpeg"
 
 
 async def test_analyze_remote_image_supports_civitai_red(

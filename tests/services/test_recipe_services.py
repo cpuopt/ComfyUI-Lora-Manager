@@ -211,7 +211,9 @@ async def test_save_recipe_skip_optimize_preserves_image_bytes(tmp_path):
         logger=logging.getLogger("test"),
     )
 
-    image_bytes = b"\x89PNG-not-optimized-again"
+    buffer = BytesIO()
+    Image.new("RGB", (2, 2), "red").save(buffer, format="WEBP")
+    image_bytes = buffer.getvalue()
     result = await service.save_recipe(
         recipe_scanner=scanner,
         image_bytes=image_bytes,
@@ -1462,20 +1464,15 @@ async def test_analyze_remote_image_supports_civitai_red():
 
 @pytest.mark.asyncio
 async def test_analyze_remote_image_returns_workflow_from_original_rendition():
-    """CivitAI's optimized rendition is re-encoded and metadata-free, so an
-    embedded workflow only exists in the original. Analysis must surface it so
-    the save step can embed it while the stored preview stays the optimized
-    image."""
+    """Read the embedded workflow from the single original download."""
     workflow = json.dumps({"nodes": [{"id": 1}], "last_node_id": 1})
 
     class FakeExif:
         def extract_image_metadata(self, path):
-            # The optimized rendition carries no metadata at all.
             return None
 
         def _load_structured_metadata(self, path):
-            # Only the original .jpeg rendition carries the workflow; the
-            # optimized preview is downloaded to a .jpg temporary file.
+            # The original download must retain its .jpeg suffix.
             return {
                 "parameters": None,
                 "prompt": None,
@@ -1531,10 +1528,7 @@ async def test_analyze_remote_image_returns_workflow_from_original_rendition():
     )
 
     assert result.payload["workflow"] == workflow
-    # The optimized rendition is used as the preview, the original only as the
-    # metadata/workflow fallback.
-    assert any("width=450,optimized=true" in url for url in downloaded)
-    assert any("original=true" in url for url in downloaded)
+    assert downloaded == ["https://image.civitai.com/x/original=true/sample.jpeg"]
 
 
 
@@ -2643,7 +2637,7 @@ async def test_analyze_local_image_default_keeps_recipe_metadata_behavior(tmp_pa
 
 
 @pytest.mark.asyncio
-async def test_analyze_remote_video_uses_api_comfy_without_original_download(monkeypatch):
+async def test_analyze_remote_video_uses_api_comfy_with_one_original_download(monkeypatch):
     workflow = {"nodes": [{"id": 14, "type": "SaveVideo"}], "links": []}
     prompt = {"14": {"class_type": "SaveVideo", "inputs": {}}}
     downloaded = []
@@ -2712,5 +2706,5 @@ async def test_analyze_remote_video_uses_api_comfy_without_original_download(mon
     assert result.payload["workflow"] == workflow
     assert result.payload["is_video"] is True
     assert len(downloaded) == 1
-    assert "transcode=true,width=450,optimized=true" in downloaded[0]
+    assert downloaded[0] == "https://image.civitai.com/x/original=true/sample.mp4"
     assert "additionalResources" in result.payload["diagnostics"]["api_meta_keys"]
