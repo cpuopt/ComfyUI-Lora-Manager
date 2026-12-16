@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "Zielort-Vorschau:",
             "selectModelRoot": "Modell-Stammverzeichnis auswählen:",
+            "typeChangeHint": "In dieses Stammverzeichnis verschobene Modelle werden als {type} eingestuft.",
             "targetFolderPath": "Zielordnerpfad:",
             "browseFolders": "Ordner durchsuchen:",
             "createNewFolder": "Neuen Ordner erstellen",

@@ -2246,6 +2246,7 @@
         "moveModel": {
             "targetLocationPreview": "ターゲット場所プレビュー：",
             "selectModelRoot": "モデルルートを選択：",
+            "typeChangeHint": "このルートに移動されたモデルは {type} として分類されます。",
             "targetFolderPath": "ターゲットフォルダパス：",
             "browseFolders": "フォルダを参照：",
             "createNewFolder": "新しいフォルダを作成",
