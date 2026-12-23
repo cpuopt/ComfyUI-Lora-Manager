@@ -1090,6 +1090,7 @@ class RecipePersistenceService:
 
         return {
             "type": "checkpoint",
+            "sub_type": checkpoint_info.get("sub_type") or "checkpoint",
             "modelId": civitai_model.get("id", 0),
             "modelVersionId": civitai.get("id", 0),
             "name": civitai_model.get("name") or checkpoint_info.get("model_name") or checkpoint_name,

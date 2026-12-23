@@ -1013,6 +1013,7 @@ async def test_save_recipe_from_widget_enriches_checkpoint_from_local_cache(tmp_
             return {
                 "file_name": "matched-model",
                 "file_path": "/models/checkpoints/folder/matched-model.safetensors",
+                "sub_type": "checkpoint",
                 "sha256": "ABC123",
                 "base_model": "Illustrious",
                 "civitai": {
@@ -1056,6 +1057,7 @@ async def test_save_recipe_from_widget_enriches_checkpoint_from_local_cache(tmp_
     assert stored["base_model"] == "Illustrious"
     assert stored["checkpoint"] == {
         "type": "checkpoint",
+        "sub_type": "checkpoint",
         "modelId": 123,
         "modelVersionId": 456,
         "name": "Matched Model",
